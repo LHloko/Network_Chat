@@ -124,6 +124,20 @@ class ChatRoom:
 
             return False
 
+    def send_to_client(
+            self,
+            nickname:str,
+            message:dict
+    )-> bool:
+        """Envia uma mensagem para um cliente passado o apelido"""
+        session=self.get_client(nickname)
+
+        if session is None:
+            return False
+
+        return self._send_to_client(session,message)
+
+
     def broadcast(self, message:dict)->None:
         """Envia uma mensagem para todos os usuarios conectados"""
 

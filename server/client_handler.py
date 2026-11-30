@@ -5,66 +5,180 @@
 import logging
 import socket 
 
-from server.protocol import ProtocolError, decode_message
+from collections.abc import Iterator
+
+from server.protocol import ProtocolError, decode_message, encode_message
+from server.room import ChatRoom
 
 logger = logging.getLogger(__name__)
 
 BUFFER_SIZER = 4096
 MAX_MENSSAGE_SIZE = 65536
 
-def handle_client(client_socket: socket.socket, adress: tuple):
+def receive_messages(client_socket:socket.socket)->Iterator[dict]:
     """
-    Gerencia a comunicação com um cliente conectado 
+    Recebe e interpreta mensagens JSON Lines de um socket TCP 
+    Acumula dados ate encontrar o delimitador de uma mensagem. 
     """
 
-    logger.info("Cliente conectado: %s:%s", *adress)
     buffer = bytearray()
 
+    while True:
+        data = client_socket.recv(BUFFER_SIZER)
+
+        if not data:
+            if buffer:
+                logger.warning("Conexao encerrado com mensagem incompleta")
+
+            return
+
+        buffer.extend(data)
+
+        while b"\n" in buffer:
+            line,_,remaining = buffer.partition(b"\n")
+            buffer = bytearray(remaining)
+
+            if len(line) > MAX_MENSSAGE_SIZE:
+                raise ProtocolError("Mensagem excedeu o tamanho maximo, vc é um baita falador em maldito")
+
+            if not line:
+                continue
+
+            yield decode_message(bytes(line))
+
+        if len(buffer) > MAX_MENSSAGE_SIZE:
+            raise ProtocolError("Mensagem excedeu o tamano maximo")
+        
+
+def send_direct(client_socket:socket.socket, message:dict)->bool:
+    """
+    Envia uma mensagem diretamente pelo socket
+    """
+
     try:
-        while True:
-            data = client_socket.recv(BUFFER_SIZER)
-
-            #recv retorna bytes vazios  quando a conexão termina 
-            if not data:
-                break
-
-            buffer.extend(data)
-
-            # Capando mensagem grande demais 
-            if len(buffer) > MAX_MENSSAGE_SIZE and b"\n" not in buffer:
-                logger.warning("Voce digita de mais sô, passo da conta: %s", adress)
-                break
-
-            # Processa todas as mensagens completas recebidas 
-            while b"\n" in buffer: 
-                line, _, remaining = buffer.partition(b"\n")
-                buffer = bytearray(remaining)
-
-                if not line:
-                    continue
-
-                try: 
-                    message = decode_message(bytes(line))
-                    logger.info(
-                        "Mensagem reebida de %s:%s",
-                        adress,
-                        message
-                    )
-
-                except ProtocolError as error:
-                    logger.warning(
-                        "Mensagem invalida de %s:%s",
-                        adress,
-                        message
-                    )
-    except ConnectionResetError as error:
-        logger.info("Conexão interrompida pelo cliente: %s", adress)
+        client_socket.sendall(encode_message(message))
+        return True
 
     except OSError as error:
-        logger.info("Erro na conexão com %s: %s", adress, message)
+        logger.warning("Erro ao enviar respota: %s", error)
+        return False
+    
+
+def handle_client(client_socket: socket.socket, address: tuple, room: ChatRoom):
+    """
+    Gerencia o ciclo de vida de uma conexao 
+    """
+
+    nickname = None 
+
+    logger.info("Nova conexao estabelecida em %s:%s", *address)
+
+    try:
+        messages = receive_messages(client_socket)
+
+        #A primeira mensagem obrigatoriamente deve ser register.
+        try:
+            first_message = next(messages)
+
+        except StopIteration:
+            logger.info("Cliente desconectou antes do registro: %s",address)
+            return
+
+        if first_message.get("type") != "register":
+            send_direct(client_socket, {
+                "type":"register_error",
+                "message":"A primeira mensagem deve ser register."
+            })
+            return
+
+        
+        request_nickname = first_message.get("nickname")
+
+        if not isinstance(request_nickname, str):
+            send_direct(client_socket,{
+                "type":"register_error",
+                "message":"nickname invalido"
+            })  
+            return
+
+        request_nickname = request_nickname.strip()
+
+        if not room.register(
+            request_nickname,
+            client_socket,
+            address
+        ):
+            send_direct(client_socket,{
+                "type":"register_error",
+                "message":"Apelido invalido ou ja esta em uso"
+            })
+            return
+
+        nickname = request_nickname
+
+        # Confirma o registro ao proprio cliente
+        if not room.send_to_client(nickname, {
+            "type":"register_ok",
+            "nickname":nickname
+        }):
+            return
+
+        logger.info("Cliente registrado, bem-vindo candando %s",nickname)
+
+        # Notifica os users da room sobre o novo user 
+        room.broadcast({
+            "type":"notification",
+            "event":"user_joined",
+            "nickname":nickname,
+            "message":f"{nickname} entrou na sala"
+        })
+
+        # Processa as mensagens seguintes.
+        for message in messages:
+            message_type = message.get("type")
+
+            if message_type == "disconnect":
+                logger.info("Desconexao solicitada por %s", nickname)
+                break
+
+            #Tem que fazer o resto ai 
+
+    except ProtocolError as error:
+        logger.warning(
+            "Erro de protocolo com %s:%s",
+            address,
+            error
+        )
+
+
+        if nickname is not None:
+            room.send_to_client(nickname,{
+                "type":"error",
+                "message":"Mensagem invalida"
+            })
+        else:
+            send_direct(client_socket,{
+                "type":"register_error",
+                "message":"Mensagem de registro invalida"
+            })
+
+    except ConnectionResetError:
+        logger.warning("Erro na conexão %s:%s", *address, error)
 
     finally:
+        if nickname is not None:
+            removed = room.unregister(nickname, client_socket)
+
+            if removed:
+                room.broadcast({
+                    "type":"notification",
+                    "event":"user_left",
+                    "nickname":nickname,
+                    "content":f"{nickname}, saiu da sala"
+                })
+
         client_socket.close()
-        logger.info("Cliente %s deconectado", adress)
+        logger.info("Conexao encerrada:%s",address)
+        
 
 

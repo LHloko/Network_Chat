@@ -6,6 +6,7 @@ import socket
 import threading
 
 from server.client_handler import handle_client
+from server.room import ChatRoom
 
 HOST = "0.0.0.0"
 PORT = 5000
@@ -20,6 +21,8 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 
 def start_server():
+    room = ChatRoom()
+
     #criando um socket de rede IPV4 e protocolo TCP
     server_socket = socket.socket(
         socket.AF_INET,
@@ -42,10 +45,11 @@ def start_server():
 
         while True:
             client_socket,address = server_socket.accept()
+            
 
             client_thread = threading.Thread(
                 target=handle_client,
-                args=(client_socket,address),
+                args=(client_socket,address,room),
                 daemon=True
             )
 
