@@ -137,11 +137,100 @@ def handle_client(client_socket: socket.socket, address: tuple, room: ChatRoom):
         for message in messages:
             message_type = message.get("type")
 
+            #Desconexao
             if message_type == "disconnect":
                 logger.info("Desconexao solicitada por %s", nickname)
                 break
 
-            #Tem que fazer o resto ai 
+            #Listar
+            elif message_type == "list":
+                users = room.get_users()
+
+                room.send_to_client(nickname, {
+                    "type":"user_list",
+                    "users":users
+                })
+
+            #Public ou private 
+            elif message_type == "public":
+                content = message.get("content")
+
+                #mensagem vazia
+                if not isinstance(content, str) or not content.strip():
+                    room.send_to_client(nickname,{
+                        "type":"error",
+                        "message":"O animal, a mensagem nao pode vir vazia"
+                    })
+                    continue
+
+                if len(content) > 2000:
+                    room.send_to_client(nickname,{
+                        "type":"erro",
+                        "message":"A mensagem excede o maximo de 2000 caracteres"
+                    })
+                    continue
+
+                room.broadcast({
+                    "type":"public",
+                    "sender":nickname,
+                    "content":content
+                })
+
+            #Privada
+            elif message_type == "private":
+                recipient = message.get("recipient")
+
+                #nickname invalido
+                if not isinstance(recipient, str) or not recipient.strip():
+                    room.send_to_client(nickname,{
+                        "type":"error",
+                        "message":"Destinatario invalido"
+                    })
+                    continue
+
+                #destinatario inexistente
+                if room.get_client(recipient) is None:
+                    room.send_to_client(nickname,{
+                        "type":"error",
+                        "message":f"Destinatario {recipient} nao encontrado"
+                    })
+                    continue
+
+                content = message.get("content")
+                
+                #mensagem vazia
+                if not isinstance(content, str) or not content.strip():
+                    room.send_to_client(nickname,{
+                        "type":"error",
+                        "message":"O animal, a mensagem nao pode vir vazia"
+                    })
+                    continue
+
+                if len(content) > 2000:
+                    room.send_to_client(nickname,{
+                        "type":"erro",
+                        "message":"A mensagem excede o maximo de 2000 caracteres"
+                    })
+                    continue
+
+                delivered = room.send_private(recipient,{
+                    "type":"private",
+                    "sender":nickname,
+                    "content":content,
+                })  
+
+                if not delivered:
+                    room.send_to_client(nickname,{
+                        "type":"error",
+                        "message":f"Nao foi possivel enviar a mensagem para {recipient}"
+                    })
+
+            else:
+                room.send_to_client(nickname,{
+                    "type":"error",
+                    "message":f"Esse comando {message_type} nao exite, negao"
+                })
+
 
     except ProtocolError as error:
         logger.warning(
