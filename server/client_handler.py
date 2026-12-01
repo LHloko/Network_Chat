@@ -202,7 +202,7 @@ def handle_client(client_socket: socket.socket, address: tuple, room: ChatRoom):
                 if not isinstance(content, str) or not content.strip():
                     room.send_to_client(nickname,{
                         "type":"error",
-                        "message":"O animal, a mensagem nao pode vir vazia"
+                        "message":"O animal, a mensagem nao pode vir vazia 2"
                     })
                     continue
 
