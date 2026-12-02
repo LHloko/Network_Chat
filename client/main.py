@@ -4,6 +4,7 @@
 
 import socket 
 import threading
+import queue
 
 from client.protocol import(
     ProtocolError,
@@ -127,7 +128,7 @@ def display_message(message):
     else:
         print(f"\n[OLHA A MENSAGEM] {message}")
 
-def receive_message(client_socket,reader, stop_event):
+def receive_messages(client_socket,reader,event_queue, stop_event):
     """
     Thread responsavel por receber mensagens continuamente.
     Enquanto essa funcao aguarda dados do servidor, a thread principal continua 
@@ -140,22 +141,47 @@ def receive_message(client_socket,reader, stop_event):
 
             if message is None:
                 if not stop_event.is_set():
-                    print("\nO cliente encerrou  a conexao.")
+                    event_queue.put(("disconnected",None))
 
                 stop_event.set()
                 break
 
-            display_message(message)
+            event_queue.put(("message",message))
 
     except ProtocolError as exc:
-        print(f"\nErro no protocolo: {exc}")
-        stop_event.set()
-
-    except OSError:
         if not stop_event.is_set():
-            print("\nErro na conexao com o servidor")
+            event_queue.put(("protocol_error", str(exc)))
 
         stop_event.set()
+
+    except OSError as exc:
+        if not stop_event.is_set():
+            event_queue.put(("disconnected", str(exc)))
+
+        stop_event.set()
+
+def read_commands(event_queue, stop_event):
+    """
+    Thread responsável pela entrada do usuário.
+
+    A entrada é encaminhada para a fila, permitindo que
+    a thread principal continue monitorando a conexão.
+    """
+
+    while not stop_event.is_set():
+
+        try:
+            command = input("> ")
+
+        except EOFError:
+            event_queue.put(("input_closed", None))
+            return
+
+        except KeyboardInterrupt:
+            event_queue.put(("input_closed", None))
+            return
+
+        event_queue.put(("command", command.strip()))
 
 def print_help():
     """
@@ -246,6 +272,79 @@ def process_command(client_socket, command):
 
     return True
 
+def run_chat(client_socket, reader):
+    """
+    Controla o ciclo de vida da sessao do cliente 
+    """
+
+    event_queue = queue.Queue()
+    stop_event = threading.Event()
+
+    receiver = threading.Thread(
+        target = receive_messages,
+        args = (client_socket, reader, event_queue, stop_event),
+        daemon = True,
+        name = "chat-receiver",
+    )
+
+    input_thread = threading.Thread(
+        target = read_commands,
+        args=(event_queue, stop_event),
+        daemon=True,
+        name="chat-input",
+    )
+
+    receiver.star()
+    input_thread.start()
+
+    try:
+        while not stop_event.is_set():
+            
+            try:
+                event, payload = event_queue.get(timeout=0.2)
+
+            except queue.Empty:
+                continue
+
+            if event == "message":
+                display_message(payload)
+
+            elif event == "command":
+                if not payload:
+                    continue
+
+                should_continue = process_command(
+                    client_socket,
+                    payload,
+                )
+
+                if not should_continue:
+                    break
+
+            elif event == "disconnected":
+                print("\nO servidor morreu e encerrou a conexao")
+                break
+
+            elif event == "protocol_error":
+                print(f"\nErro no protocolo: {payload}")
+                break
+
+            elif event == "input_closed":
+                print("\nEntrada encerrada. Desconectando...")
+
+    finally:
+        stop_event.set()
+
+        try:
+            client_socket.shutdown(socket.SHUT_RWDR)
+        except OSError:
+            pass
+
+        client_socket.close()
+        receiver.join(timeout=1)
+        print("Conexao encerrada!")
+
+
 def main():
     host = input("Endereco IP do servidor [127.0.0.1]: ").strip()
 
@@ -288,42 +387,7 @@ def main():
         
         print_help()
 
-        #Evento utilizado para sinalizar o encerramento das threads
-        stop_event = threading.Event()
-
-        #Inicia a thread responsavel pelo recebimento
-        receiver = threading.Thread(
-            target = receive_message,
-            args=(client_socket, reader, stop_event),
-            daemon=True,
-        )
-
-        receiver.start()
-        #Loop inicial para receber mensagens 
-        while not stop_event.is_set():
-
-            try:
-                command = input("> ").strip()
-
-            except (OSError, KeyboardInterrupt):
-                print("\nEncerrando o chat ...")
-                break
-
-            if not command:
-                continue
-
-            try:
-                should_continue = process_command(
-                    client_socket,
-                    command,
-                )
-
-                if not should_continue:
-                    break
-
-            except OSError as exc:
-                print(f"Erro ao enviar mensagem: {exc}")
-                break
+        run_chat(client_socket, reader)
 
     except ConnectionRefusedError:
         print("O servidor recusou a conexao")

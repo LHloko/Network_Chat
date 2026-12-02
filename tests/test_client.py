@@ -1,7 +1,9 @@
 import json 
 import socket 
+import queue
+import threading
 
-from client.main import MessageReader, process_command
+from client.main import MessageReader, process_command, receive_messages
 
 def create_socket_pair():
     """Cria dois sockets conectados para simular cliente e servidor"""
@@ -248,4 +250,93 @@ def test_empty_public_message_is_not_sent():
     finally:
         client.close()
         server.close()
-    
+
+def test_receiver_detects_server_disconnection():
+    client, server = create_socket_pair()
+
+    reader = MessageReader()
+    event_queue = queue.Queue()
+    stop_event = threading.Event()
+
+    server.close()
+
+    receiver = threading.Thread(
+        target=receive_messages,
+        args=(client, reader, event_queue, stop_event),
+    )
+
+    receiver.start()
+    receiver.join(timeout=1)
+
+    try:
+        assert not receiver.is_alive()
+        assert stop_event.is_set()
+
+        event, payload = event_queue.get_nowait()
+
+        assert event == "disconnected"
+
+    finally:
+        client.close()
+
+
+def test_receiver_forwards_received_message():
+    client, server = create_socket_pair()
+
+    reader = MessageReader()
+    event_queue = queue.Queue()
+    stop_event = threading.Event()
+
+    receiver = threading.Thread(
+        target=receive_messages,
+        args=(client, reader, event_queue, stop_event),
+    )
+
+    receiver.start()
+
+    try:
+        server.sendall(
+            b'{"type":"public","sender":"Luiz","content":"Ola"}\n'
+        )
+
+        event, message = event_queue.get(timeout=1)
+
+        assert event == "message"
+        assert message["sender"] == "Luiz"
+        assert message["content"] == "Ola"
+
+    finally:
+        stop_event.set()
+        client.close()
+        server.close()
+        receiver.join(timeout=1)
+
+
+def test_receiver_detects_protocol_error():
+    client, server = create_socket_pair()
+
+    reader = MessageReader()
+    event_queue = queue.Queue()
+    stop_event = threading.Event()
+
+    receiver = threading.Thread(
+        target=receive_messages,
+        args=(client, reader, event_queue, stop_event),
+    )
+
+    receiver.start()
+
+    try:
+        server.sendall(b"mensagem invalida\n")
+
+        event, error = event_queue.get(timeout=1)
+
+        assert event == "protocol_error"
+        assert error
+        assert stop_event.is_set()
+
+    finally:
+        stop_event.set()
+        client.close()
+        server.close()
+        receiver.join(timeout=1)
