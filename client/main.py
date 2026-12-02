@@ -294,7 +294,7 @@ def run_chat(client_socket, reader):
         name="chat-input",
     )
 
-    receiver.star()
+    receiver.start()
     input_thread.start()
 
     try:
@@ -336,7 +336,7 @@ def run_chat(client_socket, reader):
         stop_event.set()
 
         try:
-            client_socket.shutdown(socket.SHUT_RWDR)
+            client_socket.shutdown(socket.SHUT_RDWR)
         except OSError:
             pass
 

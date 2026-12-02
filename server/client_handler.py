@@ -86,7 +86,7 @@ def handle_client(client_socket: socket.socket, address: tuple, room: ChatRoom):
 
         if first_message.get("type") != "register":
             send_direct(client_socket, {
-                "type":"register_error",
+                "type":"error",
                 "message":"A primeira mensagem deve ser register."
             })
             return
@@ -96,7 +96,7 @@ def handle_client(client_socket: socket.socket, address: tuple, room: ChatRoom):
 
         if not isinstance(request_nickname, str):
             send_direct(client_socket,{
-                "type":"register_error",
+                "type":"error",
                 "message":"nickname invalido"
             })  
             return
@@ -109,7 +109,7 @@ def handle_client(client_socket: socket.socket, address: tuple, room: ChatRoom):
             address
         ):
             send_direct(client_socket,{
-                "type":"register_error",
+                "type":"error",
                 "message":"Apelido invalido ou ja esta em uso"
             })
             return
@@ -165,7 +165,7 @@ def handle_client(client_socket: socket.socket, address: tuple, room: ChatRoom):
 
                 if len(content) > 2000:
                     room.send_to_client(nickname,{
-                        "type":"erro",
+                        "type":"error",
                         "message":"A mensagem excede o maximo de 2000 caracteres"
                     })
                     continue
@@ -208,7 +208,7 @@ def handle_client(client_socket: socket.socket, address: tuple, room: ChatRoom):
 
                 if len(content) > 2000:
                     room.send_to_client(nickname,{
-                        "type":"erro",
+                        "type":"error",
                         "message":"A mensagem excede o maximo de 2000 caracteres"
                     })
                     continue
@@ -247,7 +247,7 @@ def handle_client(client_socket: socket.socket, address: tuple, room: ChatRoom):
             })
         else:
             send_direct(client_socket,{
-                "type":"register_error",
+                "type":"error",
                 "message":"Mensagem de registro invalida"
             })
 
