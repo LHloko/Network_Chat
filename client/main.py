@@ -143,7 +143,6 @@ def receive_messages(client_socket,reader,event_queue, stop_event):
                 if not stop_event.is_set():
                     event_queue.put(("disconnected",None))
 
-                stop_event.set()
                 break
 
             event_queue.put(("message",message))
@@ -152,13 +151,9 @@ def receive_messages(client_socket,reader,event_queue, stop_event):
         if not stop_event.is_set():
             event_queue.put(("protocol_error", str(exc)))
 
-        stop_event.set()
-
     except OSError as exc:
         if not stop_event.is_set():
             event_queue.put(("disconnected", str(exc)))
-
-        stop_event.set()
 
 def read_commands(event_queue, stop_event):
     """
@@ -331,6 +326,7 @@ def run_chat(client_socket, reader):
 
             elif event == "input_closed":
                 print("\nEntrada encerrada. Desconectando...")
+                break
 
     finally:
         stop_event.set()

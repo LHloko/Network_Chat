@@ -252,7 +252,7 @@ def handle_client(client_socket: socket.socket, address: tuple, room: ChatRoom):
             })
 
     except ConnectionResetError:
-        logger.warning("Erro na conexão %s:%s", *address, error)
+        logger.warning("Erro na conexão %s:%s", *address)
 
     finally:
         if nickname is not None:
@@ -263,7 +263,7 @@ def handle_client(client_socket: socket.socket, address: tuple, room: ChatRoom):
                     "type":"notification",
                     "event":"user_left",
                     "nickname":nickname,
-                    "content":f"{nickname}, saiu da sala"
+                    "message":f"{nickname}, saiu da sala"
                 })
 
         client_socket.close()

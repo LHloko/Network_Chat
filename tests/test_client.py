@@ -270,7 +270,6 @@ def test_receiver_detects_server_disconnection():
 
     try:
         assert not receiver.is_alive()
-        assert stop_event.is_set()
 
         event, payload = event_queue.get_nowait()
 
@@ -331,9 +330,11 @@ def test_receiver_detects_protocol_error():
 
         event, error = event_queue.get(timeout=1)
 
+        receiver.join(timeout=1)
+
         assert event == "protocol_error"
         assert error
-        assert stop_event.is_set()
+        assert not receiver.is_alive()
 
     finally:
         stop_event.set()
