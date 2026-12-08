@@ -36,8 +36,8 @@ def create_server(host=HOST, port=PORT, backlog=BACKLOG):
         1
     )
 
-    server_socket.bind((HOST,PORT))
-    server_socket.listen(BACKLOG)
+    server_socket.bind((host,port))
+    server_socket.listen(backlog)
 
     # Permite verificar periodicamente o evento de encerramento.
     server_socket.settimeout(0.2)

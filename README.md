@@ -1,198 +1,108 @@
 # Network Chat
 
-Aplicação de comunicação cliente/servidor desenvolvida em Python, utilizando sockets TCP para permitir que múltiplos usuários se conectem a um servidor e troquem mensagens em uma sala de bate-papo.
+Aplicação de comunicação cliente-servidor desenvolvida em Python, utilizando sockets TCP. Permite que múltiplos usuários se conectem a um servidor e troquem mensagens públicas e privadas em uma sala de bate-papo.
 
-O projeto foi desenvolvido como trabalho acadêmico da disciplina de Redes de Computadores, com o objetivo de explorar conceitos de comunicação entre processos, arquitetura cliente/servidor, protocolos de aplicação e concorrência.
+Projeto acadêmico desenvolvido para a disciplina de Redes de Computadores, com foco em comunicação entre processos, arquitetura cliente/servidor, protocolos de aplicação e concorrência.
 
-## Objetivos
+## Funcionalidades implementadas
 
-- Implementar uma aplicação cliente/servidor utilizando TCP Sockets.
-- Permitir conexões simultâneas de múltiplos clientes.
-- Desenvolver um protocolo próprio para comunicação entre os processos.
-- Implementar troca de mensagens públicas e privadas.
-- Gerenciar usuários e suas respectivas conexões.
-- Tratar desconexões e situações de erro.
-
-## Funcionalidades
-
-### Gerenciamento de conexões
-- Conexão de múltiplos clientes simultaneamente.
-- Registro de usuários por apelido.
-- Validação de apelidos duplicados.
-- Identificação de entradas e saídas da sala.
-- Tratamento de desconexões inesperadas.
-
-### Comunicação
-- Envio de mensagens públicas para todos os usuários conectados.
-- Envio de mensagens privadas para usuários específicos.
-- Identificação de destinatários inexistentes.
-- Notificações de entrada e saída de usuários.
-
-### Gerenciamento da sala
+- Conexões TCP simultâneas.
+- Registro de usuários por apelido, com validação de duplicidade.
+- Mensagens públicas para a sala.
+- Mensagens privadas para um usuário específico.
 - Listagem de usuários conectados.
-- Controle centralizado das sessões.
-- Sincronização de operações concorrentes.
+- Notificações de entrada e saída.
+- Tratamento de desconexões e erros de protocolo.
+- Cliente Python com interface de terminal.
+- Protocolo de aplicação JSON Lines.
 
-## Tecnologias utilizadas
+## Tecnologias
 
 | Tecnologia | Finalidade |
 |---|---|
-| Python 3 | Linguagem de programação |
-| Socket | Comunicação TCP entre processos |
-| Threading | Tratamento concorrente de conexões |
-| JSON | Formato de serialização das mensagens |
-| JSON Lines | Delimitação das mensagens transmitidas |
+| Python 3 | Implementação do cliente e servidor |
+| Socket TCP | Comunicação entre processos |
+| Threading | Atendimento concorrente de clientes |
+| Queue | Comunicação entre threads do cliente |
+| JSON / JSON Lines | Formato e enquadramento das mensagens |
 | Pytest | Testes automatizados |
 | Git | Controle de versão |
 
 ## Arquitetura
 
-A aplicação segue o modelo cliente/servidor.
-
-O servidor mantém um socket TCP em estado de escuta e aceita conexões de diferentes clientes. Cada conexão é administrada por uma thread independente, permitindo que vários usuários utilizem a aplicação simultaneamente.
-
-O gerenciamento dos usuários é centralizado em uma sala de bate-papo, responsável por controlar as sessões e distribuir as mensagens.
+O servidor aceita conexões TCP e cria uma thread dedicada para cada cliente. A classe `ChatRoom` mantém as sessões em memória e coordena o envio de mensagens.
 
 ```text
-                  NETWORK CHAT
-
-                     SERVER
-                  TCP - Port 5000
-                       |
-                 +-----+-----+
-                 |           |
-              Thread 1    Thread 2
-                 |           |
-              Client 1    Client 2
-                 |           |
-              Thread 3    Thread 4
-                 |           |
-              Client 3    Client 4
+Cliente Python A ----\
+                      \
+                       >---- Servidor TCP ---- ChatRoom
+                      /
+Cliente Python B ----/
 ```
 
-## Protocolo de comunicação
-
-A comunicação entre os processos utiliza um protocolo de aplicação baseado em JSON Lines.
-
-Cada mensagem é representada por um objeto JSON codificado em UTF-8 e finalizado com uma quebra de linha (`\n`).
-
-### Tipos de mensagens
-
-| Tipo | Descrição |
-|---|---|
-| `register` | Solicita o registro de um usuário |
-| `register_ok` | Confirma o registro |
-| `register_error` | Recusa o registro |
-| `public` | Envia uma mensagem pública |
-| `private` | Envia uma mensagem privada |
-| `list` | Solicita a lista de usuários |
-| `user_list` | Retorna os usuários conectados |
-| `disconnect` | Solicita desconexão |
-| `notification` | Notifica eventos da sala |
-| `error` | Informa erros de processamento |
-
-### Exemplos
-
-**Registro de usuário**
-
-```json
-{"type":"register","nickname":"luiz"}
-```
-
-**Mensagem pública**
-
-```json
-{"type":"public","content":"Olá, pessoal!"}
-```
-
-**Mensagem privada**
-
-```json
-{
-  "type":"private",
-  "recipient":"maria",
-  "content":"Olá, Maria!"
-}
-```
-
-**Listagem de usuários**
-
-```json
-{"type":"list"}
-```
-
-**Desconexão**
-
-```json
-{"type":"disconnect"}
-```
+Documentação detalhada:
+- [Arquitetura](docs/architecture.md)
+- [Protocolo](docs/protocol.md)
+- [Testes](docs/testing.md)
 
 ## Estrutura do projeto
 
 ```text
 chat-network/
-│
 ├── client/
 │   ├── __init__.py
 │   ├── main.py
 │   └── protocol.py
-│
 ├── server/
 │   ├── __init__.py
 │   ├── main.py
 │   ├── client_handler.py
 │   ├── room.py
 │   └── protocol.py
-│
 ├── tests/
+│   ├── test_client.py
+│   ├── test_integration.py
 │   ├── test_protocol.py
 │   └── test_server.py
-│
 ├── docs/
-│   └── protocol.md
-│
+│   ├── architecture.md
+│   ├── protocol.md
+│   └── testing.md
 ├── README.md
-├── requirements.txt
-└── .gitignore
+└── requirements.txt
 ```
 
-## Como executar
+## Requisitos
 
-### 1. Clonar o repositório
+- Python 3.10 ou superior (recomendado: Python 3.12).
+- Git.
+- Pytest para executar os testes.
+
+## Instalação
+
+Clone o repositório:
 
 ```bash
-git clone https://github.com/SEU-USUARIO/chat-network.git
-
-cd chat-network
+git clone https://github.com/LHloko/Network_Chat.git
+cd Network_Chat
 ```
 
-### 2. Criar o ambiente virtual
+Crie e ative um ambiente virtual no Linux:
 
 ```bash
 python3 -m venv .venv
-```
-
-### 3. Ativar o ambiente virtual
-
-Linux:
-
-```bash
 source .venv/bin/activate
 ```
 
-Windows:
-
-```powershell
-.venv\Scripts\Activate.ps1
-```
-
-### 4. Instalar as dependências
+Instale as dependências:
 
 ```bash
 pip install -r requirements.txt
 ```
 
-### 5. Executar o servidor
+## Execução
+
+### 1. Iniciar o servidor
 
 Na raiz do projeto:
 
@@ -200,74 +110,83 @@ Na raiz do projeto:
 python3 -m server.main
 ```
 
-Por padrão, o servidor utiliza:
-
-- Endereço: `0.0.0.0`
+O servidor usa atualmente os valores padrão definidos em `server/main.py`:
+- Host: `0.0.0.0`
 - Porta: `5000`
-- Protocolo de transporte: TCP
+- Transporte: TCP
 
-### 6. Conectar um cliente para testes
+### 2. Iniciar um cliente
 
-Enquanto o servidor estiver em execução, abra outro terminal e utilize o Netcat:
+Em outro terminal, ative o ambiente virtual, entre na raiz do projeto e execute:
 
 ```bash
-nc 127.0.0.1 5000
+python3 -m client.main
 ```
 
-Realize o registro:
+Informe o endereço do servidor e a porta. Para testar na mesma máquina, use `127.0.0.1` e `5000`.
 
-```json
-{"type":"register","nickname":"luiz"}
-```
+### 3. Comandos do chat
 
-Após receber a confirmação, envie mensagens utilizando os formatos definidos no protocolo.
+| Comando | Ação |
+|---|---|
+| `/all <mensagem>` | Envia uma mensagem pública |
+| `/msg <usuario> <mensagem>` | Envia uma mensagem privada |
+| `/list` | Lista usuários conectados |
+| `/help` | Exibe a ajuda |
+| `/quit` | Sai do chat |
 
-Para testar múltiplos usuários, abra outros terminais e estabeleça novas conexões.
+Para testar vários usuários, execute o cliente em terminais diferentes.
 
-## Testes
+## Testes automatizados
 
-O projeto utiliza Pytest para validar os componentes da aplicação.
-
-Para executar os testes:
+Execute a suíte completa:
 
 ```bash
 python3 -m pytest -v
 ```
 
-Os testes atuais verificam:
+Para executar apenas os testes de integração TCP:
 
-- Serialização e desserialização de mensagens.
-- Tratamento de mensagens JSON inválidas.
-- Suporte a caracteres especiais e Unicode.
-- Registro e remoção de usuários.
-- Rejeição de apelidos duplicados.
-- Distribuição de mensagens públicas.
-- Entrega de mensagens privadas.
-- Tratamento de destinatários inexistentes.
+```bash
+python3 -m pytest tests/test_integration.py -v
+```
 
-## Desenvolvimento futuro
+Na última execução completa registrada durante a documentação, **32 testes passaram**. Execute novamente a suíte para verificar o estado do código após novas alterações.
 
-O projeto está sendo desenvolvido de forma incremental. Além dos requisitos acadêmicos, estão previstas melhorias para transformar a aplicação em um pequeno laboratório de redes.
+## Estado e próximos passos
 
-### Próximas implementações
+### Implementado
+- [x] Servidor TCP e gerenciamento de conexões.
+- [x] Cliente Python.
+- [x] Protocolo JSON Lines.
+- [x] Registro e validação de usuários.
+- [x] Mensagens públicas e privadas.
+- [x] Listagem e notificações.
+- [x] Testes unitários do protocolo, cliente e sala.
+- [x] Testes de integração TCP iniciais.
+- [x] Documentação inicial de arquitetura, protocolo e testes.
 
-- [ ] Finalizar o cliente Python com interface de terminal.
-- [ ] Ampliar os testes automatizados de integração.
-- [ ] Melhorar o tratamento de erros e desconexões.
-- [ ] Hospedar o servidor em uma infraestrutura Proxmox.
-- [ ] Simular clientes em diferentes redes.
-- [ ] Implementar uma API para monitoramento.
-- [ ] Desenvolver um dashboard web.
-- [ ] Disponibilizar visualização de usuários, conexões e eventos em tempo real.
+### Próximas etapas planejadas
+- [ ] Revisar configuração e encerramento do servidor.
+- [ ] Preparar execução como serviço com `systemd`.
+- [ ] Implantar o servidor em um container LXC no Proxmox.
+- [ ] Testar clientes na rede local e em redes externas.
+- [ ] Avaliar acesso remoto seguro.
+- [ ] Desenvolver API e comunicação WebSocket.
+- [ ] Criar dashboard de monitoramento.
+
+## Limitações atuais
+
+- Usuários e sessões existem somente em memória.
+- Não há autenticação por senha nem persistência de contas.
+- Não há TLS; não utilize o serviço para transmitir dados sensíveis em redes não confiáveis.
+- Não há histórico persistente de mensagens.
+- API, WebSocket, interface web e dashboard ainda não foram implementados.
 
 ## Contexto acadêmico
 
-Projeto desenvolvido para a disciplina de Redes de Computadores.
-
-**Tema:** Aplicação cliente/servidor para comunicação entre múltiplos usuários.
-
-**Linguagem:** Python.
-
-**Transporte:** TCP.
-
-**Protocolo de aplicação:** JSON Lines.
+**Disciplina:** Redes de Computadores  
+**Tema:** Aplicação cliente/servidor para comunicação entre múltiplos usuários  
+**Linguagem:** Python  
+**Transporte:** TCP  
+**Protocolo de aplicação:** JSON Lines
