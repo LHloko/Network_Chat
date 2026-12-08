@@ -20,8 +20,8 @@ logging.basicConfig(
 
 logger = logging.getLogger(__name__)
 
-def start_server():
-    room = ChatRoom()
+def create_server(host=HOST, port=PORT, backlog=BACKLOG):
+    """Cria, configura e inicia o socket de escuta"""
 
     #criando um socket de rede IPV4 e protocolo TCP
     server_socket = socket.socket(
@@ -36,25 +36,51 @@ def start_server():
         1
     )
 
-    try: 
-        server_socket.bind((HOST,PORT)),
-        server_socket.listen(BACKLOG)
+    server_socket.bind((HOST,PORT))
+    server_socket.listen(BACKLOG)
 
-        logger.info("Servidor iniciando...")
-        logger.info("Escutando em %s:%s", HOST,PORT)
+    # Permite verificar periodicamente o evento de encerramento.
+    server_socket.settimeout(0.2)
 
-        while True:
+    return server_socket
+
+def serve_forever(server_socket, room, stop_event):
+    """Aceita conexões enquanto o servidor estiver ativo"""
+
+    while not stop_event.is_set():
+        try:
             client_socket,address = server_socket.accept()
-            
 
-            client_thread = threading.Thread(
-                target=handle_client,
-                args=(client_socket,address,room),
-                daemon=True
-            )
+        except socket.timeout:
+            continue
 
-            client_thread.start()
+        except OSError:
+            if stop_event.is_set():
+                break
+            raise
+
+        client_thread = threading.Thread(
+            target=handle_client,
+            args=(client_socket, address, room),
+            daemon=True,
+        )
+
+        client_thread.start()
+
+
+def start_server():
+    """Inicia o servidor"""
     
+    room = ChatRoom()
+    stop_event = threading.Event()
+    server_socket = create_server()
+
+    logger.info("Servidor iniciando...")
+    logger.info("Escutando em %s:%s",*server_socket.getsockname())
+    
+    try:
+        serve_forever(server_socket, room, stop_event)
+
     except KeyboardInterrupt:
         logger.info("Encerrando servidor...")
 
@@ -62,6 +88,7 @@ def start_server():
         logger.error("Erro no servidor: %s", error)
 
     finally:
+        stop_event.set()
         server_socket.close()
         logger.info("Servidor encerrado!")
 
